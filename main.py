@@ -100,7 +100,17 @@ async def inline_whisper(u,c):
     await q.answer([r],cache_time=0,is_personal=True)
 
 async def buttons(u,c):
-    q = u.callback_query
+    q = u.callback_query 
+    if q.data.startswith("wh_"):
+        w=whispers.get(q.data[3:])
+        if not w:
+            await q.answer("انتهت الهمسة",show_alert=True)
+            return
+        if q.from_user.id in (w[0],w[1]):
+            await q.answer(w[2],show_alert=True)
+        else:
+            await q.answer("هذه الهمسة ليست لك 😡",show_alert=True)
+        return
     await q.answer()
     user = q.from_user
     d = get_user(user)
