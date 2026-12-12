@@ -398,6 +398,7 @@ def main():
     app.add_handler(MessageHandler(
       filters.StatusUpdate.NEW_CHAT_MEMBERS,new_member))
     app.add_handler(MessageHandler(filters.ALL,handle))
+    app.add_handler(InlineQueryHandler(inline_whisper))
     print("EZEL V2 running")
     app.run_polling(drop_pending_updates=True)
 
