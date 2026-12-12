@@ -81,6 +81,23 @@ async def start(u,c):
     await u.message.reply_text(
       f"اهلا فيك بعالم {NAME} 🌍\nاكتب: عالم ايزل",
       reply_markup=InlineKeyboardMarkup(kb))
+async def inline_whisper(u,c):
+    q=u.inline_query
+    p=q.query.split(maxsplit=2)
+    if len(p)<3 or p[0] not in ("همسه","همسة"):
+        await q.answer([],cache_time=0)
+        return
+        wid=str(random.randint(100000,999999999))
+        whispers[wid]=(q.from_user.id,int(p[1]),p[2])
+        r=InlineQueryResultArticle(
+      id=wid,title="ارسال الهمسة 🤫",
+      description="اضغط هنا للارسال",
+      input_message_content=InputTextMessageContent(
+        "🤫 همسة سرية\nاضغط الزر لقراءتها"),
+      reply_markup=InlineKeyboardMarkup([[
+        InlineKeyboardButton("قراءة الهمسة 🤫",
+          callback_data="wh_"+wid)]]))
+    await q.answer([r],cache_time=0,is_personal=True)
 
 async def buttons(u,c):
     q = u.callback_query
