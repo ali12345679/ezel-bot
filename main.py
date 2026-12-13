@@ -14,6 +14,9 @@ users = {}
 quiz_ans = {}
 whispers = {}
 pending = {}
+ranks = {}
+LEVELS = {"مميز":1,"ادمن":2,"مدير":3,
+          "مالك":4,"مطور":5}
 AVATARS = ["😎","🥷","🦁","🐺","👑","🔥","💀","🤖"]
 SKINS = [("عادي","⬜",0),("ذهبي","🟨",200),
 ("احمر","🟥",300),("ازرق","🟦",300),
@@ -27,14 +30,30 @@ def get_user(user):
     users[user.id]["name"] = user.first_name
     return users[user.id]
 
+def rank_of(uid):
+    if uid == DEV:
+        return "مطور"
+    return ranks.get(uid,("عضو",""))[0]
+
+async def level(u,c):
+    uid = u.effective_user.id
+    lv = LEVELS.get(rank_of(uid),0)
+    if u.effective_chat.type != ChatType.PRIVATE:
+        try:
+            m = await c.bot.get_chat_member(
+                u.effective_chat.id,uid)
+            if m.status == "creator":
+                lv = max(lv,4)
+            elif m.status == "administrator":
+                lv = max(lv,3)
+        except Exception:
+            pass
+    return lv
+
 async def admin(u,c):
     if u.effective_chat.type == ChatType.PRIVATE:
         return True
-    if u.effective_user.id == DEV:
-        return True
-    m = await c.bot.get_chat_member(
-        u.effective_chat.id,u.effective_user.id)
-    return m.status in ("administrator","creator")
+    return await level(u,c) >= 2
 
 def target(u):
     r = u.message.reply_to_message
@@ -69,6 +88,7 @@ def games_kb():
 def account_text(user):
     d = get_user(user)
     return (f"{d['avatar']} {user.first_name}\n"
+    f"🏅 الرتبة: {rank_of(user.id)}\n"
     f"🎨 السكن: {d['skin']}\n"
     f"⭐ يوزر مميز: {d['premium'] or 'ما عندك'}\n"
     f"🪙 عملات: {d['coins']}\n"
@@ -260,7 +280,8 @@ async def handle(u,c):
         await u.message.reply_text("تم ارسال الهمسة ✅")
         return
     lock = locks.setdefault(chat.id,set())
-    is_adm = await admin(u,c)
+    my_lv = await level(u,c)
+    is_adm = my_lv >= 2 or chat.type == ChatType.PRIVATE
     if not is_adm and chat.type != ChatType.PRIVATE:
         if "links" in lock and ("http" in t or "t.me/" in t):
             await u.message.delete(); return
@@ -281,6 +302,47 @@ async def handle(u,c):
         await u.message.reply_text("اكتب همستك هنا 🤫",
             reply_markup=InlineKeyboardMarkup([[
             InlineKeyboardButton("اكتب الهمسة 🤫",url=url)]]))
+        return
+    parts = t.split()
+    if len(parts) == 2 and parts[0] in ("رفع","تنزيل") \
+       and parts[1] in LEVELS:
+        rank = parts[1]
+        tg = target(u)
+        if not tg:
+            await u.message.reply_text("رد على الشخص اول")
+            return
+        if my_lv <= LEVELS[rank]:
+            await u.message.reply_text(
+                "ما بتقدر ترفع رتبة قدك او اعلى منك ❌")
+            return
+        if parts[0] == "رفع":
+            ranks[tg.id] = (rank,tg.first_name)
+            await u.message.reply_text(
+                f"❊ المستخدم ذا : {tg.first_name} ❊\n"
+                f"❊ تم رفعه {rank} ❊")
+        else:
+            if rank_of(tg.id) == rank:
+                ranks.pop(tg.id,None)
+            await u.message.reply_text(
+                f"❊ المستخدم ذا : {tg.first_name} ❊\n"
+                f"❊ تم تنزيله من {rank} ❊")
+        return
+    lists = {"الادمنية":"ادمن","المدراء":"مدير",
+      "المميزين":"مميز","المالكين":"مالك",
+      "المطورين":"مطور"}
+    if t in lists:
+        rank = lists[t]
+        names = [n for r,n in ranks.values() if r == rank]
+        if rank == "مطور":
+            names.append("المطور الاساسي 👑")
+        await u.message.reply_text(
+            f"❊ {t} ❊\n" +
+            ("\n".join(f"❊ {n}" for n in names)
+             or "ما في حدا لسا"))
+        return
+    if t == "رتبتي":
+        await u.message.reply_text(
+            f"🏅 رتبتك: {rank_of(user.id)}")
         return
     if t in ("الاوامر","اوامر"):
         await u.message.reply_text(menu()); return
@@ -317,7 +379,10 @@ async def handle(u,c):
     if t == "م1":
         await u.message.reply_text(
         "👮 بالرد: حظر فك حظر طرد كتم فك كتم\n"
-        "تحذير رفع مشرف تنزيل مشرف\nضع ترحيب + الكلام")
+        "تحذير رفع مشرف تنزيل مشرف\n"
+        "🏅 رفع/تنزيل: مطور مالك مدير ادمن مميز\n"
+        "الادمنية - المدراء - المميزين - رتبتي\n"
+        "ضع ترحيب + الكلام")
         return
     if t == "م2":
         await u.message.reply_text(
@@ -412,7 +477,7 @@ def main():
     app.add_handler(MessageHandler(
       filters.StatusUpdate.NEW_CHAT_MEMBERS,new_member))
     app.add_handler(MessageHandler(filters.ALL,handle))
-    print("EZEL V2 running")
+    print("EZEL V3 running")
     app.run_polling(drop_pending_updates=True)
 
 if __name__ == "__main__":
