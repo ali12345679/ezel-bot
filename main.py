@@ -26,6 +26,27 @@ AVATARS = ["😎","🥷","🦁","🐺","👑","🔥","💀","🤖"]
 SKINS = [("عادي","⬜",0),("ذهبي","🟨",200),
 ("احمر","🟥",300),("ازرق","🟦",300),
 ("اسطوري","🌈",1000)]
+PHRASES = [
+"ذوقك جبر خاطري 🤍",
+"وكت المصالح تصيرون مصاحف",
+"الدنيا ما تسوى زعل عيونك ✨",
+"حضورك لحاله هيبة 👑",
+"بعض الناس وجودهم عيد 🎉",
+"القلب يعرف صاحبه 💙",
+"مو كل غالي ينشرى 🔥",
+"ضحكتك ترد الروح 🌹",
+"العين ما تعلى عالحاجب 👀",
+"اللي متلك ما بينتسى 🖤",
+"كلام الناس ما يهز جبل ⛰️",
+"الوفا عملة نادرة 💎",
+"وجهك فال خير 🌙",
+"الطيب يبقى طيب لو جار الزمن",
+"من شافك ما عاد يشوف غيرك 😍",
+"هيبتك تسبق اسمك 🦁",
+"السكوت احيانا ابلغ كلام 🤫",
+"قلبك ابيض متل الثلج ❄️",
+"انت مو عادي، انت استثناء ⭐",
+"الدنيا بخير طول ما انت فيها 🌍"]
 
 def get_user(user):
     if user.id not in users:
@@ -97,6 +118,36 @@ def account_text(user):
     f"🏆 نقاط: {d['points']}\n"
     f"💬 رسائله: {d.get('msgs',0)}\n🆔 {user.id}")
 
+def created(uid):
+    D = datetime.date
+    anchors = [
+    (10000000,D(2013,9,1)),
+    (50000000,D(2014,6,1)),
+    (100000000,D(2015,2,1)),
+    (200000000,D(2016,7,1)),
+    (300000000,D(2017,4,1)),
+    (500000000,D(2018,8,1)),
+    (700000000,D(2019,5,1)),
+    (900000000,D(2020,1,1)),
+    (998413965,D(2020,3,10)),
+    (1200000000,D(2020,9,1)),
+    (1500000000,D(2021,6,1)),
+    (1800000000,D(2022,2,1)),
+    (5000000000,D(2022,8,1)),
+    (6000000000,D(2023,6,1)),
+    (7000000000,D(2024,3,1)),
+    (8000000000,D(2025,1,1)),
+    (9000000000,D(2026,1,1))]
+    if uid <= anchors[0][0]:
+        return anchors[0][1].isoformat() + " ~"
+    for (i1,d1),(i2,d2) in zip(anchors,anchors[1:]):
+        if i1 <= uid <= i2:
+            ratio = (uid-i1)/(i2-i1)
+            days = (d2-d1).days * ratio
+            date = d1 + datetime.timedelta(days=days)
+            return date.isoformat() + " ~"
+    return anchors[-1][1].isoformat() + " ~"
+
 async def send_id(u,c,user):
     d = get_user(user)
     bio = ""
@@ -107,15 +158,18 @@ async def send_id(u,c,user):
         pass
     photos = await c.bot.get_user_profile_photos(
         user.id,limit=1)
-    cap = ""
+    top, bottom = random.sample(PHRASES,2)
+    cap = (top + "\n"
+      f"• NAME ↪ {user.first_name}\n"
+      f"• ID ↪ {user.id}\n"
+      f"• USE ↪ @{user.username or 'لا يوجد'}\n"
+      f"• STA ↪ {rank_of(user.id)}\n"
+      f"• CR ↪ {created(user.id)}\n"
+      f"• MSG ↪ {d.get('msgs',0)}\n"
+      f"• Photos ↪ {photos.total_count}\n"
+      + bottom)
     if bio:
-        cap += bio + "\n\n"
-    cap += (f"• NAME : {user.first_name}\n"
-      f"• ID : {user.id}\n"
-      f"• USE : @{user.username or 'لا يوجد'}\n"
-      f"• STA : {rank_of(user.id)}\n"
-      f"• MSG : {d.get('msgs',0)}\n"
-      f"• Photos : {photos.total_count}")
+        cap += "\n" + bio
     kb = InlineKeyboardMarkup([
       [InlineKeyboardButton(user.first_name,
         url=f"tg://user?id={user.id}")],
@@ -597,7 +651,7 @@ def main():
     app.add_handler(MessageHandler(
       filters.StatusUpdate.NEW_CHAT_MEMBERS,new_member))
     app.add_handler(MessageHandler(filters.ALL,handle))
-    print("EZEL V6 running")
+    print("EZEL V9 running")
     app.run_polling(drop_pending_updates=True)
 
 if __name__ == "__main__":
