@@ -17,6 +17,8 @@ whispers = {}
 pending = {}
 ranks = {}
 
+ADMINS = [998413965]
+
 def save():
     pass
 replies = {}
