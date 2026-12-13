@@ -304,7 +304,7 @@ async def handle(u,c):
  if t in("تاك","تاغ"):
   if not adm:await u.message.reply_text("للمشرفين بس ❌");return
   mem=members.get(chat.id,{})
-    tags=[f'{k+1}- <a href="tg://user?id={i}">{n}</a>' for k,(i,n) in enumerate(mem.items())]
+  tags=[f'{k+1}- <a href="tg://user?id={i}">{n}</a>' for k,(i,n) in enumerate(mem.items())]
    if not tags:await u.message.reply_text("ما بعرف حدا لسا");return
   for i in range(0,len(tags),20):
     await u.message.reply_text("📣 تاك للكل\n<blockquote expandable>"+
