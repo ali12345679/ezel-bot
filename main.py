@@ -80,4 +80,40 @@ async def level(u,c):
 
 def target(u):
     r = u.message.reply_to_message
-    return r.from_user
+        return r.from_user if r else None
+
+def menu():
+    return ("📜 اوامر EZEL\n\n"
+    "🌍 عالم ايزل - 🎮 العاب\n"
+    "🆔 ايدي - 💬 رسائلي - 📇 جهاتي\n"
+    "ج نسبة الجمال - 🤫 همسة بالرد\n"
+    "تفعيل - تاك - اضف رد - الردود\n"
+    "م1 ادارة - م2 حماية - م3 ترفيه")
+
+def world_kb():
+    return InlineKeyboardMarkup([
+    [InlineKeyboardButton("🎮 الالعاب",callback_data="games"),
+     InlineKeyboardButton("👤 حسابي",callback_data="account")],
+    [InlineKeyboardButton("😎 الافاتار",callback_data="avatar"),
+     InlineKeyboardButton("🎨 السكن",callback_data="skin")],
+    [InlineKeyboardButton("🎁 هدية يومية",callback_data="daily"),
+     InlineKeyboardButton("🏆 الاغنياء",callback_data="top")]])
+
+def games_kb():
+    return InlineKeyboardMarkup([
+    [InlineKeyboardButton("🎲 نرد",callback_data="dice"),
+     InlineKeyboardButton("🏁 سباق",callback_data="race")],
+    [InlineKeyboardButton("🎨 حرب الالوان",callback_data="color"),
+     InlineKeyboardButton("❓ اسئلة",callback_data="quiz")],
+    [InlineKeyboardButton("♟️ شطرنج",callback_data="chess"),
+     InlineKeyboardButton("✂️ حجر ورقة",callback_data="rps")],
+    [InlineKeyboardButton("🔙 رجوع",callback_data="world")]])
+
+def account_text(user):
+    d = get_user(user)
+    return (f"{d['avatar']} {user.first_name}\n"
+    f"🏅 الرتبة: {rank_of(user.id)}\n"
+    f"🎨 السكن: {d['skin']}\n"
+    f"🪙 عملات: {d['coins']}\n"
+    f"🏆 نقاط: {d['points']}\n"
+    f"💬 رسائله: {d.get('msgs',0)}\n🆔 {user.id}")
