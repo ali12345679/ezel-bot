@@ -227,3 +227,68 @@ async def cb(u,c):
             txt = "😅 خسرت هالمرة، جرب مرة تانية"
         save()
         await q.edit_message_text(txt,reply_markup=games_kb())
+
+async def start(u,c):
+    get_user(u.effective_user)
+    await u.message.reply_text(
+    "اهلا فيك ببوت EZEL 🤖\nاكتب اوامر",
+    reply_markup=world_kb())
+
+async def on_text(u,c):
+    msg = u.message
+    user = u.effective_user
+    chat = u.effective_chat
+    d = get_user(user)
+    d["msgs"] = d.get("msgs",0) + 1
+    save()
+    t = (msg.text or "").strip()
+    low = t.lower()
+    gid = str(chat.id)
+    is_admin = user.id in ADMINS
+
+    if low in ("اوامر","الاوامر","/menu"):
+        await msg.reply_text(menu())
+    elif low in ("عالم ايزل","العالم","عالم"):
+        await msg.reply_text("🌍 عالم ايزل",
+        reply_markup=world_kb())
+    elif low in ("العاب","الالعاب"):
+        await msg.reply_text("🎮 اختار لعبة",
+        reply_markup=games_kb())
+    elif low in ("ايدي","id"):
+        await send_id(u,c,target(u))
+    elif low == "رسائلي":
+        await msg.reply_text(
+        f"💬 رسائلك: {d.get('msgs',0)}")
+    elif low == "جهاتي":
+        await msg.reply_text(f"📇 جهاتك: {d.get('contacts',0)}")
+    elif low == "ج":
+        who = target(u)
+        await msg.reply_text(
+        f"✨ جمال {who.first_name}: "
+        f"{random.randint(50,100)}%")
+    elif low.startswith("همسة") and msg.reply_to_message:
+        who = msg.reply_to_message.from_user
+        secret = t[4:].strip() or "🤫"
+        kb = InlineKeyboardMarkup([[
+        InlineKeyboardButton("👀 شوف الهمسة",
+        callback_data=f"whisper:{who.id}:{secret}")]])
+        await msg.reply_text(
+        f"🤫 همسة لـ {who.first_name}",
+        reply_markup=kb)
+    elif low == "م1":
+        await msg.reply_text(
+        "🛡️ م1 ادارة:\nرفع ادمن - تنزيل ادمن\n"
+        "كتم - الغاء كتم - حظر - طرد")
+    elif low == "م2":
+        await msg.reply_text(
+        "🔒 م2 حماية:\nقفل الروابط - فتح الروابط\n"
+        "قفل الصور - فتح الصور")
+    elif low == "م3":
+        await msg.reply_text(
+        "🎉 م3 ترفيه:\nج - همسة - العاب - عالم ايزل")
+    elif low == "تفعيل":
+        DB["groups"][gid] = True
+        save()
+        await msg.reply_text("✅ تم تفعيل البوت هون")
+    elif low == "تاك" and is_admin:
+        await msg.reply_text("@all 📣 انتبهوا يا جماعة")
