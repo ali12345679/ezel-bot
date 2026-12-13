@@ -13,6 +13,7 @@ welcomes = {}
 users = {}
 quiz_ans = {}
 whispers = {}
+pending = {}
 AVATARS = ["😎","🥷","🦁","🐺","👑","🔥","💀","🤖"]
 SKINS = [("عادي","⬜",0),("ذهبي","🟨",200),
 ("احمر","🟥",300),("ازرق","🟦",300),
@@ -42,6 +43,7 @@ def target(u):
 def menu():
     return ("📜 اوامر EZEL\n\n"
     "🌍 عالم ايزل\n🆔 ايدي\n🎁 هدية\n"
+    "🤫 همسة (بالرد على الشخص)\n"
     "م1 ادارة - م2 حماية - م3 ترفيه\n"
     "يوزر مميز + الاسم (500 عملة)")
 
@@ -75,34 +77,25 @@ def account_text(user):
 async def start(u,c):
     chats.add(u.effective_chat.id)
     get_user(u.effective_user)
+    if c.args and c.args[0].startswith("wh_"):
+        try:
+            _,tid,cid = c.args[0].split("_")
+            pending[u.effective_user.id] = (int(tid),int(cid))
+            await u.message.reply_text("اكتب همستك هنا 🤫")
+            return
+        except Exception:
+            pass
     kb = [[InlineKeyboardButton("➕ اضفني لمجموعتك",
       url=f"https://t.me/{c.bot.username}?startgroup=true")],
       [InlineKeyboardButton("🌍 عالم ايزل",callback_data="world")]]
     await u.message.reply_text(
       f"اهلا فيك بعالم {NAME} 🌍\nاكتب: عالم ايزل",
       reply_markup=InlineKeyboardMarkup(kb))
-async def inline_whisper(u,c):
-    q=u.inline_query
-    p=q.query.split(maxsplit=2)
-    if len(p)<3 or p[0] not in ("همسه","همسة"):
-        await q.answer([],cache_time=0)
-        return
-        wid=str(random.randint(100000,999999999))
-        whispers[wid]=(q.from_user.id,int(p[1]),p[2])
-        r=InlineQueryResultArticle(
-      id=wid,title="ارسال الهمسة 🤫",
-      description="اضغط هنا للارسال",
-      input_message_content=InputTextMessageContent(
-        "🤫 همسة سرية\nاضغط الزر لقراءتها"),
-      reply_markup=InlineKeyboardMarkup([[
-        InlineKeyboardButton("قراءة الهمسة 🤫",
-          callback_data="wh_"+wid)]]))
-    await q.answer([r],cache_time=0,is_personal=True)
 
 async def buttons(u,c):
-    q = u.callback_query 
+    q = u.callback_query
     if q.data.startswith("wh_"):
-        w=whispers.get(q.data[3:])
+        w = whispers.get(q.data[3:])
         if not w:
             await q.answer("انتهت الهمسة",show_alert=True)
             return
@@ -255,6 +248,17 @@ async def handle(u,c):
     chat = u.effective_chat
     user = u.effective_user
     d = get_user(user)
+    if chat.type == ChatType.PRIVATE and user.id in pending and t:
+        tid,cid = pending.pop(user.id)
+        wid = str(random.randint(100000,999999999))
+        whispers[wid] = (user.id,tid,t)
+        await c.bot.send_message(cid,
+            "🤫 همسة سرية\nاضغط الزر لقراءتها",
+            reply_markup=InlineKeyboardMarkup([[
+            InlineKeyboardButton("قراءة الهمسة 🤫",
+                callback_data="wh_"+wid)]]))
+        await u.message.reply_text("تم ارسال الهمسة ✅")
+        return
     lock = locks.setdefault(chat.id,set())
     is_adm = await admin(u,c)
     if not is_adm and chat.type != ChatType.PRIVATE:
@@ -266,6 +270,18 @@ async def handle(u,c):
             await u.message.delete(); return
         if "forward" in lock and u.message.forward_origin:
             await u.message.delete(); return
+    if t in ("همسة","همسه"):
+        tg = target(u)
+        if not tg:
+            await u.message.reply_text(
+                "رد على الشخص واكتب همسة 🤫")
+            return
+        url = (f"https://t.me/{c.bot.username}"
+               f"?start=wh_{tg.id}_{chat.id}")
+        await u.message.reply_text("اكتب همستك هنا 🤫",
+            reply_markup=InlineKeyboardMarkup([[
+            InlineKeyboardButton("اكتب الهمسة 🤫",url=url)]]))
+        return
     if t in ("الاوامر","اوامر"):
         await u.message.reply_text(menu()); return
     if t in ("عالم ايزل","عالم","العالم"):
@@ -317,8 +333,6 @@ async def handle(u,c):
         await u.message.reply_text(random.choice([
           "شو اكتر شي بتخاف منو؟","مين اقرب شخص الك؟",
           "شو حلمك؟"])); return
-    if t.startswith("همسة "):
-        await u.message.reply_text("🤫 "+t[5:]); return
     if t.startswith("اذاعة ") and user.id == DEV:
         n = 0
         for cid in list(chats):
@@ -398,7 +412,6 @@ def main():
     app.add_handler(MessageHandler(
       filters.StatusUpdate.NEW_CHAT_MEMBERS,new_member))
     app.add_handler(MessageHandler(filters.ALL,handle))
-    app.add_handler(InlineQueryHandler(inline_whisper))
     print("EZEL V2 running")
     app.run_polling(drop_pending_updates=True)
 
