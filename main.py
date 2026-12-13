@@ -171,3 +171,59 @@ async def send_id(u,c,user):
           caption=cap,reply_markup=kb)
     else:
         await u.message.reply_text(cap,reply_markup=kb)
+
+async def cb(u,c):
+    q = u.callback_query
+    await q.answer()
+    user = q.from_user
+    d = get_user(user)
+    data = q.data
+    if data == "world":
+        await q.edit_message_text(
+        "🌍 عالم ايزل",reply_markup=world_kb())
+    elif data == "games":
+        await q.edit_message_text(
+        "🎮 اختار لعبة",reply_markup=games_kb())
+    elif data == "account":
+        await q.edit_message_text(
+        account_text(user),reply_markup=world_kb())
+    elif data == "avatar":
+        d["avatar"] = random.choice(AVATARS)
+        save()
+        await q.edit_message_text(
+        f"صار افاتارك {d['avatar']}",
+        reply_markup=world_kb())
+    elif data == "skin":
+        d["skin"] = random.choice(SKINS)
+        save()
+        await q.edit_message_text(
+        f"صار سكنك {d['skin']}",
+        reply_markup=world_kb())
+    elif data == "daily":
+        today = str(datetime.date.today())
+        if d.get("daily") == today:
+            txt = "🎁 اخدت هديتك اليوم، ارجع بكرا"
+        else:
+            d["daily"] = today
+            d["coins"] += 100
+            save()
+            txt = "🎁 +100 عملة، صار معك " + str(d["coins"])
+        await q.edit_message_text(txt,reply_markup=world_kb())
+    elif data == "top":
+        rows = sorted(DB["users"].values(),
+        key=lambda x:-x.get("coins",0))[:10]
+        txt = "🏆 الاغنياء\n" + "\n".join(
+        f"{i+1}. {x['name']} 🪙 {x['coins']}"
+        for i,x in enumerate(rows))
+        await q.edit_message_text(txt,reply_markup=world_kb())
+    elif data in ("dice","race","color",
+                  "quiz","chess","rps"):
+        win = random.choice([True,False])
+        if win:
+            d["coins"] += 20
+            d["points"] += 10
+            txt = "🏆 فزت! +20 عملة +10 نقاط"
+        else:
+            txt = "😅 خسرت هالمرة، جرب مرة تانية"
+        save()
+        await q.edit_message_text(txt,reply_markup=games_kb())
