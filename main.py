@@ -395,10 +395,17 @@ async def handle(u,c):
             f"❊ عدد جهاتك : {contacts.get(user.id,0)} ❊")
         return
     if t == "ج":
-        seed = f"{user.id}-{datetime.date.today()}"
+        tg = target(u) or user
+        seed = f"{tg.id}-{datetime.date.today()}"
         pct = random.Random(seed).randint(1,100)
-        await u.message.reply_text(
-            f"نسبة جمال {user.first_name} هي {pct}% 😍")
+        txt = f"نسبة جمال {tg.first_name} هي {pct}% 😍"
+        photos = await c.bot.get_user_profile_photos(
+            tg.id,limit=1)
+        if photos.total_count:
+            await u.message.reply_photo(
+                photos.photos[0][-1].file_id,caption=txt)
+        else:
+            await u.message.reply_text(txt)
         return
     if t in ("العاب","الالعاب"):
         await u.message.reply_text("🎮 اختار لعبة",
@@ -590,7 +597,7 @@ def main():
     app.add_handler(MessageHandler(
       filters.StatusUpdate.NEW_CHAT_MEMBERS,new_member))
     app.add_handler(MessageHandler(filters.ALL,handle))
-    print("EZEL V5 running")
+    print("EZEL V6 running")
     app.run_polling(drop_pending_updates=True)
 
 if __name__ == "__main__":
