@@ -292,3 +292,61 @@ async def on_text(u,c):
         await msg.reply_text("✅ تم تفعيل البوت هون")
     elif low == "تاك" and is_admin:
         await msg.reply_text("@all 📣 انتبهوا يا جماعة")
+
+    elif low.startswith("اضف رد") and is_admin:
+        body = t[6:].strip()
+        if "=" in body:
+            k,v = [x.strip() for x in body.split("=",1)]
+            DB["replies"].setdefault(gid,{})[k] = v
+            save()
+            await msg.reply_text(f"✅ انضاف رد: {k}")
+        else:
+            await msg.reply_text("اكتب: اضف رد كلمة = الجواب")
+    elif low == "الردود":
+        r = DB["replies"].get(gid,{})
+        await msg.reply_text(
+        "💬 الردود:\n" + ("\n".join(r) or "ما في ردود"))
+    elif low.startswith("حذف رد") and is_admin:
+        k = t[6:].strip()
+        DB["replies"].get(gid,{}).pop(k,None)
+        save()
+        await msg.reply_text(f"🗑️ انحذف: {k}")
+    elif low in ("رفع ادمن","تنزيل ادمن") and is_admin:
+        who = target(u)
+        if low == "رفع ادمن":
+            if who.id not in ADMINS:
+                ADMINS.append(who.id)
+            txt = f"⬆️ صار ادمن: {who.first_name}"
+        else:
+            if who.id in ADMINS and who.id != OWNER:
+                ADMINS.remove(who.id)
+            txt = f"⬇️ نزل من الادمن: {who.first_name}"
+        await msg.reply_text(txt)
+    elif low in ("كتم","الغاء كتم","حظر","طرد") and is_admin:
+        who = target(u)
+        try:
+            if low == "كتم":
+                await c.bot.restrict_chat_member(
+                chat.id,who.id,permissions=
+                ChatPermissions(can_send_messages=False))
+            elif low == "الغاء كتم":
+                await c.bot.restrict_chat_member(
+                chat.id,who.id,permissions=
+                ChatPermissions(can_send_messages=True,
+                can_send_other_messages=True,
+                can_add_web_page_previews=True))
+            elif low == "حظر":
+                await c.bot.ban_chat_member(chat.id,who.id)
+            else:
+                await c.bot.ban_chat_member(chat.id,who.id)
+                await c.bot.unban_chat_member(chat.id,who.id)
+            await msg.reply_text(f"✅ {low}: {who.first_name}")
+        except Exception as e:
+            await msg.reply_text(f"ما قدرت: {e}")
+    elif low in ("قفل الروابط","فتح الروابط",
+                 "قفل الصور","فتح الصور") and is_admin:
+        DB["locks"].setdefault(gid,{})[low] = low.startswith("قفل")
+        save()
+        await msg.reply_text(f"🔒 {low} تم")
+    elif t in DB["replies"].get(gid,{}):
+        await msg.reply_text(DB["replies"][gid][t])
