@@ -80,7 +80,7 @@ async def level(u,c):
 
 def target(u):
     r = u.message.reply_to_message
-        return r.from_user if r else None
+    return r.from_user if r else u.effective_user
 
 def menu():
     return ("📜 اوامر EZEL\n\n"
