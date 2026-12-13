@@ -350,3 +350,25 @@ async def on_text(u,c):
         await msg.reply_text(f"🔒 {low} تم")
     elif t in DB["replies"].get(gid,{}):
         await msg.reply_text(DB["replies"][gid][t])
+
+async def whisper_cb(u,c):
+    q = u.callback_query
+    parts = q.data.split(":",2)
+    if str(q.from_user.id) != parts[1]:
+        await q.answer("مو الك هالهمسة 🤫",show_alert=True)
+        return
+    await q.answer(parts[2],show_alert=True)
+
+def main():
+    app = Application.builder().token(TOKEN).build()
+    app.add_handler(CommandHandler("start",start))
+    app.add_handler(CallbackQueryHandler(
+        whisper_cb,pattern="^whisper:"))
+    app.add_handler(CallbackQueryHandler(cb))
+    app.add_handler(MessageHandler(
+        filters.TEXT & ~filters.COMMAND,on_text))
+    print("EZEL bot running...")
+    app.run_polling()
+
+if __name__ == "__main__":
+    main()
