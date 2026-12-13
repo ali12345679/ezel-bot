@@ -1,4 +1,4 @@
-import os, random, time
+import os, random, time, datetime
 from telegram import *
 from telegram.ext import *
 from telegram.constants import ChatType
@@ -6,6 +6,7 @@ from telegram.constants import ChatType
 TOKEN = os.getenv("TOKEN")
 DEV = 998413965
 NAME = "EZEL"
+CHANNEL = "https://t.me/AALlliiiiiiii"
 chats = set()
 locks = {}
 warns = {}
@@ -15,6 +16,10 @@ quiz_ans = {}
 whispers = {}
 pending = {}
 ranks = {}
+replies = {}
+reply_state = {}
+contacts = {}
+members = {}
 LEVELS = {"مميز":1,"ادمن":2,"مدير":3,
           "مالك":4,"مطور":5}
 AVATARS = ["😎","🥷","🦁","🐺","👑","🔥","💀","🤖"]
@@ -26,18 +31,20 @@ def get_user(user):
     if user.id not in users:
         users[user.id] = {"coins":100,"points":0,
         "avatar":"😎","skin":"⬜ عادي","premium":"",
-        "gift":0,"name":user.first_name}
+        "gift":0,"msgs":0,"name":user.first_name}
     users[user.id]["name"] = user.first_name
     return users[user.id]
 
 def rank_of(uid):
     if uid == DEV:
-        return "مطور"
+        return "المطور الاساسي"
     return ranks.get(uid,("عضو",""))[0]
 
 async def level(u,c):
     uid = u.effective_user.id
     lv = LEVELS.get(rank_of(uid),0)
+    if uid == DEV:
+        lv = 5
     if u.effective_chat.type != ChatType.PRIVATE:
         try:
             m = await c.bot.get_chat_member(
@@ -50,21 +57,17 @@ async def level(u,c):
             pass
     return lv
 
-async def admin(u,c):
-    if u.effective_chat.type == ChatType.PRIVATE:
-        return True
-    return await level(u,c) >= 2
-
 def target(u):
     r = u.message.reply_to_message
     return r.from_user if r else None
 
 def menu():
     return ("📜 اوامر EZEL\n\n"
-    "🌍 عالم ايزل\n🆔 ايدي\n🎁 هدية\n"
-    "🤫 همسة (بالرد على الشخص)\n"
-    "م1 ادارة - م2 حماية - م3 ترفيه\n"
-    "يوزر مميز + الاسم (500 عملة)")
+    "🌍 عالم ايزل - 🎮 العاب\n"
+    "🆔 ايدي - 💬 رسائلي - 📇 جهاتي\n"
+    "ج نسبة الجمال - 🤫 همسة بالرد\n"
+    "تفعيل - تاك - اضف رد - الردود\n"
+    "م1 ادارة - م2 حماية - م3 ترفيه")
 
 def world_kb():
     return InlineKeyboardMarkup([
@@ -90,9 +93,39 @@ def account_text(user):
     return (f"{d['avatar']} {user.first_name}\n"
     f"🏅 الرتبة: {rank_of(user.id)}\n"
     f"🎨 السكن: {d['skin']}\n"
-    f"⭐ يوزر مميز: {d['premium'] or 'ما عندك'}\n"
     f"🪙 عملات: {d['coins']}\n"
-    f"🏆 نقاط: {d['points']}\n🆔 {user.id}")
+    f"🏆 نقاط: {d['points']}\n"
+    f"💬 رسائله: {d.get('msgs',0)}\n🆔 {user.id}")
+
+async def send_id(u,c,user):
+    d = get_user(user)
+    bio = ""
+    try:
+        info = await c.bot.get_chat(user.id)
+        bio = info.bio or ""
+    except Exception:
+        pass
+    photos = await c.bot.get_user_profile_photos(
+        user.id,limit=1)
+    cap = ""
+    if bio:
+        cap += bio + "\n\n"
+    cap += (f"• NAME : {user.first_name}\n"
+      f"• ID : {user.id}\n"
+      f"• USE : @{user.username or 'لا يوجد'}\n"
+      f"• STA : {rank_of(user.id)}\n"
+      f"• MSG : {d.get('msgs',0)}\n"
+      f"• Photos : {photos.total_count}")
+    kb = InlineKeyboardMarkup([
+      [InlineKeyboardButton(user.first_name,
+        url=f"tg://user?id={user.id}")],
+      [InlineKeyboardButton("قناتي 📢",url=CHANNEL)]])
+    if photos.total_count:
+        await u.message.reply_photo(
+          photos.photos[0][-1].file_id,
+          caption=cap,reply_markup=kb)
+    else:
+        await u.message.reply_text(cap,reply_markup=kb)
 
 async def start(u,c):
     chats.add(u.effective_chat.id)
@@ -107,7 +140,8 @@ async def start(u,c):
             pass
     kb = [[InlineKeyboardButton("➕ اضفني لمجموعتك",
       url=f"https://t.me/{c.bot.username}?startgroup=true")],
-      [InlineKeyboardButton("🌍 عالم ايزل",callback_data="world")]]
+      [InlineKeyboardButton("🌍 عالم ايزل",callback_data="world")],
+      [InlineKeyboardButton("قناتي 📢",url=CHANNEL)]]
     await u.message.reply_text(
       f"اهلا فيك بعالم {NAME} 🌍\nاكتب: عالم ايزل",
       reply_markup=InlineKeyboardMarkup(kb))
@@ -255,7 +289,14 @@ async def buttons(u,c):
             await q.message.reply_text("غلط، الوزير اقوى ❌")
 
 async def new_member(u,c):
+    inviter = u.message.from_user
     for m in u.message.new_chat_members:
+        members.setdefault(u.effective_chat.id,
+            {})[m.id] = m.first_name
+        if inviter and inviter.id != m.id \
+           and not m.is_bot:
+            contacts[inviter.id] = \
+                contacts.get(inviter.id,0) + 1
         txt = welcomes.get(u.effective_chat.id,
             f"نورت المجموعة {m.first_name} 🌹")
         await u.message.reply_text(txt)
@@ -268,6 +309,10 @@ async def handle(u,c):
     chat = u.effective_chat
     user = u.effective_user
     d = get_user(user)
+    d["msgs"] = d.get("msgs",0) + 1
+    if chat.type != ChatType.PRIVATE:
+        members.setdefault(chat.id,{})[user.id] = \
+            user.first_name
     if chat.type == ChatType.PRIVATE and user.id in pending and t:
         tid,cid = pending.pop(user.id)
         wid = str(random.randint(100000,999999999))
@@ -278,6 +323,18 @@ async def handle(u,c):
             InlineKeyboardButton("قراءة الهمسة 🤫",
                 callback_data="wh_"+wid)]]))
         await u.message.reply_text("تم ارسال الهمسة ✅")
+        return
+    if user.id in reply_state and t:
+        stage = reply_state[user.id]
+        if stage == "":
+            reply_state[user.id] = t
+            await u.message.reply_text(
+                f"تمام، شو الرد على: {t} ؟")
+        else:
+            replies[stage] = t
+            del reply_state[user.id]
+            await u.message.reply_text(
+                "تمت اضافة الرد بنجاح ✅")
         return
     lock = locks.setdefault(chat.id,set())
     my_lv = await level(u,c)
@@ -291,6 +348,66 @@ async def handle(u,c):
             await u.message.delete(); return
         if "forward" in lock and u.message.forward_origin:
             await u.message.delete(); return
+    if t in replies:
+        await u.message.reply_text(replies[t]); return
+    if t == "تفعيل":
+        chats.add(chat.id)
+        await u.message.reply_text(
+            "تم التفعيل بنجاح ✅\n"
+            f"اهلا فيكم ببوت {NAME} 🌍")
+        return
+    if t in ("اضف رد","اضافة رد"):
+        if not is_adm:
+            await u.message.reply_text("للمشرفين بس ❌")
+            return
+        reply_state[user.id] = ""
+        await u.message.reply_text(
+            "اكتب الكلمة اللي بدك البوت يرد عليها")
+        return
+    if t == "الردود":
+        await u.message.reply_text(
+            "💬 الردود:\n" +
+            ("\n".join(replies) or "ما في ردود لسا"))
+        return
+    if t.startswith("حذف رد ") and is_adm:
+        replies.pop(t[7:].strip(),None)
+        await u.message.reply_text("تم حذف الرد ✅")
+        return
+    if t in ("تاك","تاغ"):
+        if not is_adm:
+            await u.message.reply_text("للمشرفين بس ❌")
+            return
+        mem = members.get(chat.id,{})
+        if not mem:
+            await u.message.reply_text("ما بعرف حدا لسا")
+            return
+        tags = [f"[{n}](tg://user?id={i})"
+                for i,n in mem.items()]
+        for i in range(0,len(tags),20):
+            await u.message.reply_text(
+                "📣 تاك للكل\n" +
+                " ".join(tags[i:i+20]),
+                parse_mode="Markdown")
+        return
+    if t == "جهاتي":
+        await u.message.reply_text(
+            f"❊ المستخدم ذا : {user.first_name} ❊\n"
+            f"❊ عدد جهاتك : {contacts.get(user.id,0)} ❊")
+        return
+    if t == "ج":
+        seed = f"{user.id}-{datetime.date.today()}"
+        pct = random.Random(seed).randint(1,100)
+        await u.message.reply_text(
+            f"نسبة جمال {user.first_name} هي {pct}% 😍")
+        return
+    if t in ("العاب","الالعاب"):
+        await u.message.reply_text("🎮 اختار لعبة",
+            reply_markup=games_kb()); return
+    if t in ("رسائلي","رسايلي"):
+        await u.message.reply_text(
+            f"❊ المستخدم ذا : {user.first_name} ❊\n"
+            f"❊ عدد رسائلك : {d['msgs']} ❊")
+        return
     if t in ("همسة","همسه"):
         tg = target(u)
         if not tg:
@@ -349,15 +466,10 @@ async def handle(u,c):
     if t in ("عالم ايزل","عالم","العالم"):
         await u.message.reply_text("🌍 عالم ايزل",
             reply_markup=world_kb()); return
-    if t in ("ايدي","id","حسابي"):
-        cap = account_text(user)
-        photos = await c.bot.get_user_profile_photos(
-            user.id,limit=1)
-        if photos.total_count:
-            await u.message.reply_photo(
-              photos.photos[0][-1].file_id,caption=cap)
-        else:
-            await u.message.reply_text(cap)
+    if t in ("ايدي","id"):
+        await send_id(u,c,target(u) or user); return
+    if t == "حسابي":
+        await u.message.reply_text(account_text(user))
         return
     if t == "هدية":
         await u.message.reply_text("اكبس عالم ايزل 🎁",
@@ -382,6 +494,7 @@ async def handle(u,c):
         "تحذير رفع مشرف تنزيل مشرف\n"
         "🏅 رفع/تنزيل: مطور مالك مدير ادمن مميز\n"
         "الادمنية - المدراء - المميزين - رتبتي\n"
+        "تفعيل - تاك - اضف رد - الردود\n"
         "ضع ترحيب + الكلام")
         return
     if t == "م2":
@@ -389,7 +502,7 @@ async def handle(u,c):
         "🛡 قفل/فتح: الروابط الصور الملصقات التوجيه")
         return
     if t == "م3":
-        await u.message.reply_text("🎮 اكتب: عالم ايزل",
+        await u.message.reply_text("🎮 العاب",
             reply_markup=games_kb()); return
     if t == "نرد":
         await u.message.reply_text(
@@ -477,7 +590,7 @@ def main():
     app.add_handler(MessageHandler(
       filters.StatusUpdate.NEW_CHAT_MEMBERS,new_member))
     app.add_handler(MessageHandler(filters.ALL,handle))
-    print("EZEL V3 running")
+    print("EZEL V5 running")
     app.run_polling(drop_pending_updates=True)
 
 if __name__ == "__main__":
