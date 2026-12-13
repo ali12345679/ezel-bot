@@ -304,12 +304,12 @@ async def handle(u,c):
  if t in("تاك","تاغ"):
   if not adm:await u.message.reply_text("للمشرفين بس ❌");return
   mem=members.get(chat.id,{})
-  tags=[f"[{n}](tg://user?id={i})" for i,n in mem.items()]
-  if not tags:await u.message.reply_text("ما بعرف حدا لسا");return
+    tags=[f'{k+1}- <a href="tg://user?id={i}">{n}</a>' for k,(i,n) in enumerate(mem.items())]
+   if not tags:await u.message.reply_text("ما بعرف حدا لسا");return
   for i in range(0,len(tags),20):
-   await u.message.reply_text("📣 تاك للكل\n"+
-    " ".join(tags[i:i+20]),parse_mode="Markdown")
-  return
+    await u.message.reply_text("📣 تاك للكل\n<blockquote expandable>"+
+      "\n".join(tags[i:i+20])+"</blockquote>",parse_mode="HTML")
+    return
  if t=="جهاتي":
   await u.message.reply_text(f"❊ {user.first_name} ❊\n"
    f"❊ عدد جهاتك : {contacts.get(user.id,0)} ❊");return
