@@ -16,6 +16,9 @@ quiz_ans = {}
 whispers = {}
 pending = {}
 ranks = {}
+
+def save():
+    pass
 replies = {}
 reply_state = {}
 contacts = {}
